@@ -13,8 +13,13 @@
 // and writes nothing that depends on the clock, so running it
 // twice into two different output directories gives byte-identical
 // dossier.json files.
+//
+// The output directory itself is never removed, renamed, recreated
+// or chmodded: in the grader it is a mount point the program may
+// not delete. Only the entries inside it are cleared, so a
+// pre-existing output directory survives the run intact.
 
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,10 +46,12 @@ function main(): void {
     ? join(root, 'out')
     : resolve(requested);
 
-  // Start from a clean output directory so a stale file from an
-  // earlier run can never leak into the hand-in.
-  rmSync(outDir, { recursive: true, force: true });
+  // Create the output directory if it is missing, then clear only
+  // what is inside it. The directory itself is left in place.
   mkdirSync(outDir, { recursive: true });
+  for (const child of readdirSync(outDir)) {
+    rmSync(join(outDir, child), { recursive: true, force: true });
+  }
 
   // Stage the two directories the dossier is built from.
   cpSync(join(root, 'game'), join(outDir, 'game'), { recursive: true });
